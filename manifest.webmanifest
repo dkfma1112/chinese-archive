@@ -1,6 +1,6 @@
 {
-  "name": "中文 Archive",
-  "short_name": "中文",
+  "name": "Chinese Archive",
+  "short_name": "Chinese Archive",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -19,12 +19,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ],
   "shortcuts": [
