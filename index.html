@@ -561,7 +561,9 @@ function parseExamples(text){
   if(pe!==null)bad++;if(pk!==null)bad++;
   return {pairs:pairs,bad:bad};
 }
-function rankOf(c){var m=/^rank\s*(\d+)$/i.exec(String(c.usage||'').trim());return m?m[1]:''}
+function rankOf(c){var m=/(?:^|·\s*)rank\s*(\d+)\s*$/i.exec(String(c.usage||'').trim());return m?m[1]:''}
+var TYPEKO={pattern:'패턴',concept:'문법 개념',sentence:'문장'};
+function metaLbl(c){var h=/HSK\s*(\d)/i.exec(String(c.usage||'')),p=[];if(h)p.push('HSK '+h[1]);if(c.pos)p.push(c.pos);if(TYPEKO[c.type])p.push(TYPEKO[c.type]);if(c.tags)p.push(c.tags);return p.length?'<div class="sub" style="margin-top:2px">'+esc(p.join(' · '))+'</div>':''}
 function srcLbl(c){var o=(c.occurrences||[]).filter(function(o){return o.source})[0],r=rankOf(c);if(!o&&!r)return '';return '<span class="srcl">'+(o?esc(o.source):'')+(r?(o?' · ':'')+'#'+r:'')+'</span>'}
 function exHtml(c){
   if(S.addEx!==c.id)return '';
@@ -736,7 +738,8 @@ function itemInner(c,i){
   return '<div class="tags">'+(c.held?'<span class="tag" style="background:var(--unsure-bg);color:var(--unsure)">보류</span>':'')+(c.isNew?'<span class="tag">새 표현</span>':'')+srcLbl(c)+dots(c)+'</div>'
     +'<div><span class="expr'+(c.difficulty>0?' d'+c.difficulty:'')+'" style="font-size:1.3rem">'+escK(c.text)+'</span> <button class="small ghost" data-say="'+i+'" aria-label="발음 듣기">🔊</button></div>'
     +'<div style="margin-top:2px">'+(c.meaning?esc(c.meaning):'<span class="sub">(뜻이 비어 있어요)</span>')+'</div>'
-    +(c.usage&&!rankOf(c)?'<div class="sub">'+esc(c.usage)+'</div>':'')
+    +metaLbl(c)
+    +(c.usage&&!rankOf(c)&&!/^HSK/.test(c.usage)?'<div class="sub">'+esc(c.usage)+'</div>':'')
     +(ex&&ex.en?'<div class="ex" style="margin-top:8px"'+exOpen(c)+'><div class="en">'+escK(ex.en)+mainDel(c)+(ex.ko?'':chev(c))+'</div>'+(ex.ko?'<div class="ko">'+esc(ex.ko)+chev(c)+'</div>':'')+'</div>'+ex2Html(c)+moreList(c):emptySlot(0,c)+ex2Html(c)+hidBox(c))
     +(ctx?'<div class="ctx"><div class="src">원본 대사'+(ctx.source?' · '+esc(ctx.source):'')+'</div>'+esc(ctx.context)+'</div>':'')
     +actsRow(c,'<button class="small ghost" data-hold="'+i+'" style="margin-left:auto">'+(c.held?'보류 해제':'보류')+'</button>',true)+memoHtml(c)+memoEditHtml(c)+exHtml(c);
@@ -857,7 +860,7 @@ function renderCard(){
   }
   if(S.revealed){
     html+='<hr style="border:none;border-top:1px solid var(--line);margin:16px 0">';
-    html+='<div><span class="expr'+(c.difficulty>0?' d'+c.difficulty:'')+'">'+escK(c.text)+'</span> '+spkBtns('spk')+'</div>';
+    html+='<div><span class="expr'+(c.difficulty>0?' d'+c.difficulty:'')+'">'+escK(c.text)+'</span> '+spkBtns('spk')+'</div>'+metaLbl(c);
     if(ex&&ex.en)html+='<div class="ex"'+exOpen(c)+'><div class="en">'+escK(ex.en)+' '+spkBtns('spk2')+''+mainDel(c)+(ex.ko?'':chev(c))+'</div></div>'+ex2Html(c)+moreList(c);
     if(!ex||!ex.en)html+=emptySlot(0,c)+ex2Html(c)+hidBox(c);
     c.occurrences.filter(function(o){return o.context}).forEach(function(o){
