@@ -26,6 +26,8 @@
   .bar{height:6px;background:var(--line);border-radius:999px;overflow:hidden;margin-bottom:14px}
   .bar>i{display:block;height:100%;width:0;background:var(--brand);transition:width .25s}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .tag.gp1{background:#e6e3a0;color:#363995}
+  .tag.gp2{background:#363995;color:#fff}
   .tags{display:flex;gap:8px;flex-wrap:nowrap;align-items:center;margin-bottom:10px;min-height:24px}
   .tags .tag{flex:none;white-space:nowrap}
   .tags .srcl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -320,6 +322,30 @@ function setSeg(id,v){
 function bindSeg(id,cb){if($(id).tagName==='SELECT'){$(id).onchange=function(){if(cb)cb()};return}[].forEach.call($(id).querySelectorAll('button'),function(b){b.onclick=function(){if(b.disabled)return;setSeg(id,b.dataset.v);if(cb)cb()}})}
 function setCount(n){$('rcnt').value=n;$('rcv').textContent=n+'개';[].forEach.call(document.querySelectorAll('[data-cp]'),function(b){b.classList.toggle('on',Number(b.dataset.cp)===Number(n))})}
 
+var GSTAGE=['처음 봄','이해함','쓸 수 있음'],GCAT=['','기초 문법','동작 및 상태 표현','복합 문장 구조'];
+function showGrammar(){
+  S.cur=null;S.view='grammar';$('bar').style.width='0';$('btnUndo').classList.add('hidden');$('btnList').classList.add('hidden');
+  $('main').innerHTML='<div class="card" style="margin-top:14px"><div class="meaning">문법 진도</div><p class="sub">줄을 누르면 단계가 바뀌어요.</p><div id="gbox" class="sub">불러오는 중…</div></div>';
+  api('grammar','list').then(function(r){
+    if(!r||!r.ok){$('gbox').textContent='불러오지 못했어요';return}
+    var by={};r.items.forEach(function(g){(by[g.cat]=by[g.cat]||[]).push(g)});
+    var done=r.items.filter(function(g){return g.progress>=2}).length;
+    var h='<div style="margin-bottom:8px">쓸 수 있음 '+done+' / '+r.items.length+'</div>';
+    [1,2,3].forEach(function(c){
+      h+='<div class="sub" style="margin:14px 0 6px;font-weight:600">'+GCAT[c]+'</div>';
+      (by[c]||[]).forEach(function(g){
+        h+='<button type="button" class="gram-row" data-g="'+esc(g.id)+'" data-p="'+g.progress+'" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin:4px 0;text-align:left">'
+          +'<span>'+esc(g.name)+'</span><span class="tag gp'+g.progress+'">'+GSTAGE[g.progress]+'</span></button>';
+      });
+    });
+    $('gbox').innerHTML=h;
+    [].forEach.call($('gbox').querySelectorAll('.gram-row'),function(b){b.onclick=function(){
+      var p=(Number(b.dataset.p)+1)%3,tg=b.querySelector('.tag');
+      b.dataset.p=p;tg.textContent=GSTAGE[p];tg.className='tag gp'+p;
+      api('grammar','set',b.dataset.g,p).then(function(x){if(!(x&&x.ok))toast('저장하지 못했어요')}).catch(function(){toast('연결을 확인해 주세요')});
+    }});
+  }).catch(function(){$('gbox').textContent='연결을 확인해 주세요'});
+}
 function showStart(){if(typeof warmUp==="function"&&S.settings)warmUp();
   S.cur=null;S.view='start';$('bar').style.width='0';$('btnUndo').classList.add('hidden');$('btnList').classList.add('hidden');
   var t=S.settings.daily_target||30,r=S.settings.new_item_ratio_percent;if(r===undefined)r=20;
@@ -336,6 +362,7 @@ function showStart(){if(typeof warmUp==="function"&&S.settings)warmUp();
     +'<div class="row"><button id="list">오늘 단어 목록 먼저 보기</button></div>'
     +'<div class="row"><button id="fresh" class="ghost small">오늘 세션 새로 만들기</button></div>'
     +'</div>'
+    +'<div class="card" style="margin-top:14px"><div class="meaning">문법</div><p class="sub">문법 25가지를 3단계로 체크해요. 처음 봄 → 이해함 → 쓸 수 있음</p><div class="row"><button id="gram">📖 문법 진도 보기</button></div></div>'
     +'<div class="card" style="margin-top:14px">'
     +'<div class="meaning">최근 등록 단어</div>'
     +'<p class="sub">가장 최근에 등록한 표현부터 골라서 봐요. 날짜가 없는 옛 자료는 날짜가 있는 표현 뒤에 에피소드 순으로 이어져요.</p>'
@@ -358,6 +385,7 @@ function showStart(){if(typeof warmUp==="function"&&S.settings)warmUp();
   $('go').onclick=function(){start(false)};
   $('list').onclick=function(){start(false,'list')};
   $('fresh').onclick=function(){start(true)};
+  $('gram').onclick=showGrammar;
   (function(){var go=$('fqGo'),out=$('fqOut'),busy=false,items=[],nextRank=null;
     function msg(t){out.innerHTML='<p class="sub">'+esc(t)+'</p>'}
     function callRetry(n,args,tries){return api.apply(null,[n].concat(args)).then(function(r){if((!r||!r.ok)&&tries>1&&r&&r.error&&/응답|붐벼|HTTP 5/.test(r.error))return callRetry(n,args,tries-1);return r})}
