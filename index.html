@@ -243,14 +243,21 @@ document.addEventListener('DOMContentLoaded',function(){var e=$('toast');if(e)e.
 /* ===== speech ===== */
 function zhVoice(){var v=speechSynthesis.getVoices().filter(function(x){return /^zh/i.test(x.lang)});
   if(S.settings.speech_voice){var m=v.filter(function(x){return x.name===S.settings.speech_voice});if(m.length)return m[0]}
-  return v.filter(function(x){return /zh[-_]CN/i.test(x.lang)})[0]||v[0]||null}
-function speak(text){ // device voice (Web Speech, zh-CN)
+  return null}
+function speak(text){ // device voice (Web Speech, zh-CN). No zh voice / error / silence -> falls back to the GPT voice
   stopAudio();
-  if(!window.speechSynthesis||!text)return;
-  speechSynthesis.cancel();
-  var u=new SpeechSynthesisUtterance(jaBase(text));u.lang='zh-CN';u.rate=Number(S.settings.speech_rate)||1;
+  text=jaBase(text);if(!text)return;
+  var ss=window.speechSynthesis;
+  if(!ss){speakGpt(text);return}
+  var vs=ss.getVoices();
+  if(vs.length&&!vs.some(function(x){return /^zh/i.test(x.lang)})){speakGpt(text);return}
+  try{if(ss.speaking||ss.pending)ss.cancel();ss.resume()}catch(e){}
+  var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=Number(S.settings.speech_rate)||1;
   var v=zhVoice();if(v)u.voice=v;
-  speechSynthesis.speak(u);
+  var started=false;u.onstart=function(){started=true};
+  u.onerror=function(e){if(!started&&!(e&&/cancel|interrupt/i.test(e.error||'')))speakGpt(text)};
+  setTimeout(function(){ss.speak(u)},60);
+  setTimeout(function(){if(!started&&!ss.speaking){try{ss.cancel()}catch(e){}speakGpt(text)}},2500);
 }
 /* GPT voice (tts-1). Audio is cached on the device (Cache API) so each sentence is requested only once. */
 var TTSA=null;
