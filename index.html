@@ -272,7 +272,7 @@ function kjShow(el){
   api('kanjiInfo',need.join('')).then(function(r){
     if(tok!==kjTok)return;
     if(r&&r.items){for(var k in r.items)KJMAP[k]=r.items[k];kjSave()}
-    kjRender(chars,r&&r.ok?'':'가져오지 못했어요'+(r&&r.error?': '+r.error:''));
+    kjRender(chars,r&&r.ok?(chars.some(function(c){return !KJMAP[c]})?'못 가져온 글자가 있어요. 다시 눌러 주세요':''):'가져오지 못했어요'+(r&&r.error?': '+r.error:''));
   }).catch(function(){if(tok===kjTok)kjRender(chars,'연결을 확인해 주세요')});
 }
 document.addEventListener('click',function(e){
