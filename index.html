@@ -297,7 +297,7 @@ function zhVoice(){var v=speechSynthesis.getVoices().filter(function(x){return /
   if(S.settings.speech_voice){var m=v.filter(function(x){return x.name===S.settings.speech_voice});if(m.length)return m[0]}
   return null}
 function speak(text){ // device voice (Web Speech, zh-CN). No zh voice / error / silence -> falls back to the GPT voice
-  stopAudio();
+  stopAudio();TTSN++;
   text=jaBase(text);if(!text)return;
   var ss=window.speechSynthesis;
   if(!ss){speakGpt(text);return}
@@ -312,7 +312,8 @@ function speak(text){ // device voice (Web Speech, zh-CN). No zh voice / error /
   setTimeout(function(){if(!started&&!ss.speaking){try{ss.cancel()}catch(e){}speakGpt(text)}},2500);
 }
 /* GPT voice (tts-1). Audio is cached on the device (Cache API) so each sentence is requested only once. */
-var TTSA=null;
+var TTSA=null,TTSN=0; // TTSN: only the latest tap may start playing
+if(window.caches)caches.delete('zh-tts').catch(function(){}); // old cache holds wrong clips (server key bug)
 function stopAudio(){if(TTSA){try{TTSA.pause()}catch(e){}TTSA=null}}
 function ttsClean(t){return jaBase(t).replace(/\s+/g,' ').trim()}
 function ttsKey(t){return '/tts-v1/'+encodeURIComponent(ttsClean(t))}
@@ -320,7 +321,8 @@ function ttsPlay(blob){stopAudio();var a=new Audio(URL.createObjectURL(blob));TT
 function speakGpt(text,btn){
   text=ttsClean(text);if(!text)return;
   if(window.speechSynthesis)speechSynthesis.cancel();
-  var key=ttsKey(text),hasC=!!window.caches;
+  var key=ttsKey(text),hasC=!!window.caches,n=++TTSN;
+  function play(b){if(n===TTSN)return ttsPlay(b)}
   function fromNet(){
     if(btn)btn.classList.add('busy');
     return api('tts',text).then(function(r){
@@ -328,12 +330,12 @@ function speakGpt(text,btn){
       if(!r||!r.ok){toast((r&&r.error)||'GPT 음성을 가져오지 못했어요');return}
       var bin=atob(r.b64),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
       var blob=new Blob([u8],{type:r.mime||'audio/mpeg'});
-      if(hasC)caches.open('zh-tts').then(function(c){return c.put(key,new Response(blob,{headers:{'Content-Type':blob.type}}))}).catch(function(){});
-      return ttsPlay(blob);
+      if(hasC)caches.open('zh-tts2').then(function(c){return c.put(key,new Response(blob,{headers:{'Content-Type':blob.type}}))}).catch(function(){});
+      return play(blob);
     }).catch(function(e){if(btn)btn.classList.remove('busy');toast(String(e&&e.message||'연결을 확인해 주세요'))});
   }
   if(!hasC)return fromNet();
-  return caches.open('zh-tts').then(function(c){return c.match(key)}).then(function(m){return m?m.blob().then(ttsPlay):fromNet()}).catch(fromNet);
+  return caches.open('zh-tts2').then(function(c){return c.match(key)}).then(function(m){return m?m.blob().then(play):fromNet()}).catch(fromNet);
 }
 var ICO_SPK='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
 function spkBtns(id){return '<button class="small ghost spk spk-dev" id="'+id+'" title="기기 음성 (P)" aria-label="기기 음성으로 듣기">'+ICO_SPK+'</button><button class="small ghost spk spk-gpt" id="'+id+'g" title="GPT 음성" aria-label="GPT 음성으로 듣기">'+ICO_SPK+'</button>'}
