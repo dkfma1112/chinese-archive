@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>중국어 음성 비교</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f5f7fb;color:#1d2733;max-width:520px;margin:auto}
+  .c{background:#fff;border:1px solid #dde3ec;border-radius:14px;padding:14px;margin-bottom:12px}
+  .zh{font-size:1.35rem;font-weight:700}
+  .py{color:#5b6675;margin:4px 0}
+  .tip{color:#5b6675;font-size:.88rem}
+  button{font:inherit;border:1px solid #dde3ec;border-radius:10px;background:#fff;min-height:46px;padding:0 14px;margin:8px 6px 0 0}
+  button.g{border-color:#1c6dd0;color:#1c6dd0;font-weight:700}
+  button:disabled{opacity:.4}
+  input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #dde3ec;border-radius:10px}
+  #msg{color:#b42318;min-height:1.4em}
+</style>
+</head>
+<body>
+<h2>중국어 음성 비교</h2>
+<p class="tip">같은 문장을 두 음성으로 들어 보세요. 처음 누르면 4~5초 걸려요. 다시 누르면 같은 소리가 나오고, "새로"를 누르면 Gemini가 다시 만들어요.</p>
+<div id="msg"></div>
+<div id="list"></div>
+<div class="c"><input id="own" placeholder="듣고 싶은 중국어 문장 붙여넣기"><div id="ownBtns"></div></div>
+<script>
+var CFG=null;try{CFG=JSON.parse(localStorage.getItem('zh_cfg')||'null')}catch(e){}
+var msg=document.getElementById('msg'),clips={},cur=null;
+if(!CFG||!CFG.url)msg.textContent='이 브라우저에는 연결 설정이 없어요. 중국어 앱을 쓰는 브라우저(앱을 설치한 크롬)에서 열어 주세요.';
+var T=[
+  ['我不太清楚。','wǒ bú tài qīngchu','不는 2성, 太는 4성'],
+  ['会议已经结束了。','huìyì yǐjīng jiéshù le','已는 낮게 깔리는 반3성'],
+  ['我还没还书。','wǒ hái méi huán shū','앞의 还은 hái, 뒤는 huán'],
+  ['他在银行工作。','tā zài yínháng gōngzuò','行은 háng'],
+  ['我们一起走吧。','wǒmen yìqǐ zǒu ba','一는 4성으로']
+];
+function api(name,text){
+  return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:CFG.key,name:name,args:[text]})})
+    .then(function(r){return r.json()}).then(function(j){
+      if(!j||!j.ok)throw new Error((j&&j.error)||'서버 오류');
+      var d=j.data;if(!d||!d.ok)throw new Error((d&&d.error)||'음성을 만들지 못했어요');return d});
+}
+function play(url){if(cur)cur.pause();cur=new Audio(url);cur.play().catch(function(){msg.textContent='한 번 더 눌러 주세요'})}
+function say(name,text,btn,fresh){
+  msg.textContent='';var k=name+'|'+text;
+  if(!CFG||!text)return;
+  if(clips[k]&&!fresh){play(clips[k]);return}
+  btn.disabled=true;
+  api(name,text).then(function(d){
+    clips[k]='data:'+(d.mime||'audio/mpeg')+';base64,'+d.b64;play(clips[k]);
+  }).catch(function(e){msg.textContent=(/429|quota/i.test(e.message)?'Gemini 무료 한도에 걸렸어요: ':'')+e.message.slice(0,200)})
+   .then(function(){btn.disabled=false});
+}
+function buttons(box,get){
+  [['지금 음성','tts','',false],['Gemini','ttsTry','g',false],['Gemini 새로','ttsTry','',true]].forEach(function(b){
+    var el=document.createElement('button');el.textContent=b[0];el.className=b[2];
+    el.onclick=function(){say(b[1],get(),el,b[3])};box.appendChild(el);
+  });
+}
+T.forEach(function(t){
+  var d=document.createElement('div');d.className='c';
+  d.innerHTML='<div class="zh">'+t[0]+'</div><div class="py">'+t[1]+'</div><div class="tip">'+t[2]+'</div>';
+  buttons(d,function(){return t[0]});document.getElementById('list').appendChild(d);
+});
+buttons(document.getElementById('ownBtns'),function(){return document.getElementById('own').value.trim()});
+</script>
+</body>
+</html>
