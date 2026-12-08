@@ -293,7 +293,7 @@ function hint(t){var r=jaBase(t).replace(/\s/g,'');return r.charAt(0)+r.slice(1)
 document.addEventListener('DOMContentLoaded',function(){var e=$('toast');if(e)e.addEventListener('click',function(){e.classList.remove('show')})});
 /* ===== speech ===== */
 function zhVoice(){ // Mainland Mandarin only (zh-HK would read Cantonese): saved choice, else Tingting (Mac), else the device default
-  var v=speechSynthesis.getVoices().filter(function(x){return /^(zh|cmn)([-_]Hans)?[-_]CN/i.test(x.lang)});
+  var v=speechSynthesis.getVoices().filter(function(x){return /^(zh|zho|cmn)([-_]Hans)?[-_](CN|CHN)/i.test(x.lang)});
   var m=S.settings&&S.settings.speech_voice?v.filter(function(x){return x.name===S.settings.speech_voice}):[];
   return m[0]||v.filter(function(x){return /^(Tingting|婷婷)/i.test(x.name)})[0]||v.filter(function(x){return x.default})[0]||v[0]||null}
 function speak(text){ // the device's own Chinese voice only; nothing else is played in its place
@@ -301,11 +301,11 @@ function speak(text){ // the device's own Chinese voice only; nothing else is pl
   var ss=window.speechSynthesis;
   if(!ss){toast('이 브라우저는 음성 읽기를 못 해요');return}
   var v=zhVoice();
-  if(!v&&ss.getVoices().length){toast('중국어(중국) 음성을 못 찾았어요. 폰 설정의 글자 읽어주기에서 설치해 주세요');return}
+  // an unmatched voice list is not an error: some phones still read zh-CN from u.lang alone
   try{if(ss.speaking||ss.pending)ss.cancel();ss.resume()}catch(e){}
   var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=Number(S.settings&&S.settings.speech_rate)||1;
   if(v)u.voice=v;
-  u.onerror=function(e){if(!(e&&/cancel|interrupt/i.test(e.error||'')))toast('폰 음성 오류: '+((e&&e.error)||''))};
+  u.onerror=function(e){if(!(e&&/cancel|interrupt/i.test(e.error||'')))toast('폰 음성 오류: '+((e&&e.error)||'')+' (글자 읽어주기에 중국어(중국) 음성이 있는지 확인)')};
   setTimeout(function(){ss.speak(u)},60);
 }
 if(window.speechSynthesis)speechSynthesis.getVoices(); // starts loading the voice list
