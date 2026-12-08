@@ -122,8 +122,7 @@
   .row.gpt button{min-height:30px;padding:0 8px;font-size:.78rem;white-space:nowrap}
   .nofuri rt{display:none}
   .spk{padding:4px 8px;line-height:0;vertical-align:middle}
-  button.spk-dev{color:#1c6dd0} /* "button." needed to win over button.ghost */
-  button.spk-gpt{color:#d9480f}
+  button.spk{color:#1c6dd0} /* "button." needed to win over button.ghost */
   .spk.busy{opacity:.4;pointer-events:none}
   rt{font-size:.5em;font-weight:400}
   :root{--o1:#f7c27f;--o2:#ee8a2b;--o3:#c1540a}
@@ -293,52 +292,26 @@ function hint(t){var r=jaBase(t).replace(/\s/g,'');return r.charAt(0)+r.slice(1)
 
 document.addEventListener('DOMContentLoaded',function(){var e=$('toast');if(e)e.addEventListener('click',function(){e.classList.remove('show')})});
 /* ===== speech ===== */
-function zhVoice(){var v=speechSynthesis.getVoices().filter(function(x){return /^zh/i.test(x.lang)});
-  if(S.settings.speech_voice){var m=v.filter(function(x){return x.name===S.settings.speech_voice});if(m.length)return m[0]}
-  return null}
-function speak(text){ // device voice (Web Speech, zh-CN). No zh voice / error / silence -> falls back to the GPT voice
-  stopAudio();TTSN++;
+function zhVoice(){ // Mainland Mandarin only (zh-HK would read Cantonese): saved choice, else the device default
+  var v=speechSynthesis.getVoices().filter(function(x){return /^(zh|cmn)([-_]Hans)?[-_]CN/i.test(x.lang)});
+  var m=S.settings&&S.settings.speech_voice?v.filter(function(x){return x.name===S.settings.speech_voice}):[];
+  return m[0]||v.filter(function(x){return x.default})[0]||v[0]||null}
+function speak(text){ // the device's own Chinese voice only; nothing else is played in its place
   text=jaBase(text);if(!text)return;
   var ss=window.speechSynthesis;
-  if(!ss){speakGpt(text);return}
-  var vs=ss.getVoices();
-  if(vs.length&&!vs.some(function(x){return /^zh/i.test(x.lang)})){speakGpt(text);return}
+  if(!ss){toast('이 브라우저는 음성 읽기를 못 해요');return}
+  var v=zhVoice();
+  if(!v&&ss.getVoices().length){toast('중국어(중국) 음성을 못 찾았어요. 폰 설정의 글자 읽어주기에서 설치해 주세요');return}
   try{if(ss.speaking||ss.pending)ss.cancel();ss.resume()}catch(e){}
-  var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=Number(S.settings.speech_rate)||1;
-  var v=zhVoice();if(v)u.voice=v;
-  var started=false;u.onstart=function(){started=true};
-  u.onerror=function(e){if(!started&&!(e&&/cancel|interrupt/i.test(e.error||'')))speakGpt(text)};
+  var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=Number(S.settings&&S.settings.speech_rate)||1;
+  if(v)u.voice=v;
+  u.onerror=function(e){if(!(e&&/cancel|interrupt/i.test(e.error||'')))toast('폰 음성 오류: '+((e&&e.error)||''))};
   setTimeout(function(){ss.speak(u)},60);
-  setTimeout(function(){if(!started&&!ss.speaking){try{ss.cancel()}catch(e){}speakGpt(text)}},2500);
 }
-/* GPT voice (tts-1). Audio is cached on the device (Cache API) so each sentence is requested only once. */
-var TTSA=null,TTSN=0; // TTSN: only the latest tap may start playing
-if(window.caches)caches.delete('zh-tts').catch(function(){}); // old cache holds wrong clips (server key bug)
-function stopAudio(){if(TTSA){try{TTSA.pause()}catch(e){}TTSA=null}}
-function ttsClean(t){return jaBase(t).replace(/\s+/g,' ').trim()}
-function ttsKey(t){return '/tts-v1/'+encodeURIComponent(ttsClean(t))}
-function ttsPlay(blob){stopAudio();var a=new Audio(URL.createObjectURL(blob));TTSA=a;a.onended=function(){URL.revokeObjectURL(a.src)};return a.play().catch(function(){toast('재생하지 못했어요. 한 번 더 눌러 주세요')})}
-function speakGpt(text,btn){
-  text=ttsClean(text);if(!text)return;
-  if(window.speechSynthesis)speechSynthesis.cancel();
-  var key=ttsKey(text),hasC=!!window.caches,n=++TTSN;
-  function play(b){if(n===TTSN)return ttsPlay(b)}
-  function fromNet(){
-    if(btn)btn.classList.add('busy');
-    return api('tts',text).then(function(r){
-      if(btn)btn.classList.remove('busy');
-      if(!r||!r.ok){toast((r&&r.error)||'GPT 음성을 가져오지 못했어요');return}
-      var bin=atob(r.b64),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-      var blob=new Blob([u8],{type:r.mime||'audio/mpeg'});
-      if(hasC)caches.open('zh-tts2').then(function(c){return c.put(key,new Response(blob,{headers:{'Content-Type':blob.type}}))}).catch(function(){});
-      return play(blob);
-    }).catch(function(e){if(btn)btn.classList.remove('busy');toast(String(e&&e.message||'연결을 확인해 주세요'))});
-  }
-  if(!hasC)return fromNet();
-  return caches.open('zh-tts2').then(function(c){return c.match(key)}).then(function(m){return m?m.blob().then(play):fromNet()}).catch(fromNet);
-}
+if(window.speechSynthesis)speechSynthesis.getVoices(); // starts loading the voice list
+if(window.caches){caches.delete('zh-tts').catch(function(){});caches.delete('zh-tts2').catch(function(){})} // old GPT clips
 var ICO_SPK='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
-function spkBtns(id){return '<button class="small ghost spk spk-dev" id="'+id+'" title="기기 음성 (P)" aria-label="기기 음성으로 듣기">'+ICO_SPK+'</button><button class="small ghost spk spk-gpt" id="'+id+'g" title="GPT 음성" aria-label="GPT 음성으로 듣기">'+ICO_SPK+'</button>'}
+function spkBtns(id){return '<button class="small ghost spk" id="'+id+'" title="듣기 (P)" aria-label="듣기">'+ICO_SPK+'</button>'}
 
 /* ===== sync queue ===== */
 function renderSync(){
@@ -682,9 +655,8 @@ function delBtn(x,slot){return slot==null?'':'<button class="small ghost delx" d
 function emptySlot(slot,c){return '<div class="ex"'+(c?exOpen(c):'')+' style="margin-top:8px;opacity:.6"><div class="en">예문 없음 <button class="small ghost delx" data-exr="'+slot+'" style="opacity:.8;padding:6px 8px">＋ 만들기</button>'+(c?chev(c):'')+'</div></div>'}
 function mainDel(c){return c.example?delBtn(c.example,0):''}
 /* speaker on list examples and extra examples (GPT voice) */
-function exSpk(t){return ' <button class="small ghost spk spk-dev" data-sayd="'+encodeURIComponent(jaBase(t))+'" title="기기 음성" aria-label="기기 음성으로 예문 듣기">'+ICO_SPK+'</button><button class="small ghost spk spk-gpt" data-sayx="'+encodeURIComponent(jaBase(t))+'" title="GPT 음성" aria-label="예문 듣기">'+ICO_SPK+'</button>'}
+function exSpk(t){return ' <button class="small ghost spk" data-sayd="'+encodeURIComponent(jaBase(t))+'" title="듣기" aria-label="예문 듣기">'+ICO_SPK+'</button>'}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-sayd]');if(!b)return;e.stopPropagation();e.preventDefault();speak(decodeURIComponent(b.getAttribute('data-sayd')))},true);
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-sayx]');if(!b)return;e.stopPropagation();e.preventDefault();speakGpt(decodeURIComponent(b.getAttribute('data-sayx')),b)},true);
 function ex2Html(c){if(S.moreEx!==c.id)return '';var o=(c.others||[])[0];if(!o||!o.en)return emptySlot(1);return '<div class="ex" style="margin-top:8px"><div class="en">'+escK(o.en)+exSpk(o.en)+delBtn(o,1)+'</div>'+(o.ko?'<div class="ko">'+esc(o.ko)+'</div>':'')+'</div>'}
 function hidBox(c){
   if(c.example||!(c.hidden||[]).length)return '';
@@ -1137,8 +1109,8 @@ function renderCard(){
   if($('btnShow'))$('btnShow').onclick=reveal;
   if($('btnSkip'))$('btnSkip').onclick=skip;
   if($('btnQuick'))$('btnQuick').onclick=function(){judge('correct')};
-  if($('spk'))$('spk').onclick=function(){speak(c.text)};if($('spkg'))$('spkg').onclick=function(){speakGpt(c.text,this)};
-  if($('spk2'))$('spk2').onclick=function(){speak(c.example.en)};if($('spk2g'))$('spk2g').onclick=function(){speakGpt(c.example.en,this)};
+  if($('spk'))$('spk').onclick=function(){speak(c.text)};
+  if($('spk2'))$('spk2').onclick=function(){speak(c.example.en)};
   [].forEach.call(document.querySelectorAll('.judge button'),function(b){b.onclick=function(){judge(b.dataset.j)}});
 }
 
