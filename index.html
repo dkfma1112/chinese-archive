@@ -292,10 +292,10 @@ function hint(t){var r=jaBase(t).replace(/\s/g,'');return r.charAt(0)+r.slice(1)
 
 document.addEventListener('DOMContentLoaded',function(){var e=$('toast');if(e)e.addEventListener('click',function(){e.classList.remove('show')})});
 /* ===== speech ===== */
-function zhVoice(){ // Mainland Mandarin only (zh-HK would read Cantonese): saved choice, else the device default
+function zhVoice(){ // Mainland Mandarin only (zh-HK would read Cantonese): saved choice, else Tingting (Mac), else the device default
   var v=speechSynthesis.getVoices().filter(function(x){return /^(zh|cmn)([-_]Hans)?[-_]CN/i.test(x.lang)});
   var m=S.settings&&S.settings.speech_voice?v.filter(function(x){return x.name===S.settings.speech_voice}):[];
-  return m[0]||v.filter(function(x){return x.default})[0]||v[0]||null}
+  return m[0]||v.filter(function(x){return /^(Tingting|婷婷)/i.test(x.name)})[0]||v.filter(function(x){return x.default})[0]||v[0]||null}
 function speak(text){ // the device's own Chinese voice only; nothing else is played in its place
   text=jaBase(text);if(!text)return;
   var ss=window.speechSynthesis;
