@@ -1060,7 +1060,7 @@ function showList(){
   if(q.length>1)hd.insertBefore(mk('lsort','small sq','难','어려운 순으로 보기'),$('btnList'));
   if($('btnFuri'))hd.insertBefore($('btnFuri'),$('btnList'));hd.insertBefore($('btnHide'),$('btnList'));
   hd.insertBefore(mk('lgo','small primary','<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px;margin-right:5px"><path d="M6 3.5l14 8.5-14 8.5z"/></svg>복습','카드로 복습 시작'),$('btnList'));
-  $('lq').placeholder=(S.mode==='recent'?'최근 ':'오늘 ')+q.length+'개';
+  $('lq').placeholder=q.length+'개 복습중';
   var html='';
   q.forEach(function(c,i){html+='<div id="li_'+i+'" class="card" style="margin-top:10px;padding:14px 16px'+(c.held?';opacity:.55':'')+'">'+itemInner(c,i)+'</div>'});
   html+='<div class="row"><button id="lgo2" class="primary">카드로 복습 시작</button><button id="lback" class="ghost">처음으로</button></div>';
