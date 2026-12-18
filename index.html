@@ -35,10 +35,10 @@
   header .sq{width:36px;padding:0;font-weight:700}
   header .sq.on{background:var(--brand);border-color:var(--brand);color:#fff}
   header.listing button.primary{flex:0 0 auto;padding:0 10px;white-space:nowrap;font-size:.86rem}
-  header.listing .hq{padding-left:12px;background-image:none!important;font-size:.88rem;height:40px}
-  header.listing{flex-wrap:nowrap;gap:5px}
+  header.listing .hq{padding-left:30px;background-position:10px center!important;background-size:15px 15px!important;font-size:.88rem;height:40px}  /* 돋보기 = 검색칸, 글자 = 개수 */
+  header.listing{flex-wrap:nowrap;gap:6px}
   header.listing .sq,header.listing #btnFuri,header.listing #btnHide{width:34px}
-  header.listing button.primary{padding:0 9px}
+  header.listing button.primary{padding:0 12px}
   header.listing #btnAdd{display:none}
   header.listing+.bar{display:none}
   header .lbar{flex-basis:100%;display:flex;align-items:center;gap:8px}
@@ -1059,7 +1059,7 @@ function showList(){
   ['lgo','lsort'].forEach(function(id){if($(id))$(id).remove()});
   if(q.length>1)hd.insertBefore(mk('lsort','small sq','难','어려운 순으로 보기'),$('btnList'));
   if($('btnFuri'))hd.insertBefore($('btnFuri'),$('btnList'));hd.insertBefore($('btnHide'),$('btnList'));
-  hd.insertBefore(mk('lgo','small primary','<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px;margin-right:5px"><path d="M6 3.5l14 8.5-14 8.5z"/></svg>카드 복습'),$('btnList'));
+  hd.insertBefore(mk('lgo','small primary','<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:-1px;margin-right:5px"><path d="M6 3.5l14 8.5-14 8.5z"/></svg>복습','카드로 복습 시작'),$('btnList'));
   $('lq').placeholder=(S.mode==='recent'?'최근 ':'오늘 ')+q.length+'개';
   var html='';
   q.forEach(function(c,i){html+='<div id="li_'+i+'" class="card" style="margin-top:10px;padding:14px 16px'+(c.held?';opacity:.55':'')+'">'+itemInner(c,i)+'</div>'});
